@@ -1,0 +1,37 @@
+{
+  "workspace": [
+    "./workspaces/migrations",
+    "./workspaces/postgres",
+    "./workspaces/services/*"
+  ],
+  "nodeModulesDir": "auto",
+  "imports": {
+    "effect": "npm:effect@4.0.5",
+    "@maple-dev/effect-orm": "npm:@maple-dev/effect-orm@0.7.0",
+    "@typeonce/effect-machine": "npm:@typeonce/effect-machine@0.40.0",
+    "alchemy": "npm:alchemy@2.0.0-beta.81",
+    "@effect/platform-node": "npm:@effect/platform-node@4.0.5",
+    "oxlint": "npm:oxlint@1.88.0",
+    "@oxlint/plugins": "npm:@oxlint/plugins@1.88.0"
+  },
+  "tasks": {
+    "check": "deno fmt --check && deno lint --permit-no-files && deno task lint:anti-slop && deno task typecheck",
+    "typecheck": "deno check scripts/check-effect-imports.ts && deno check --allow-import --all workspaces/",
+    "lint:anti-slop": "deno run -A npm:oxlint@1.88.0 --deny-warnings --no-error-on-unmatched-pattern workspaces",
+    "alchemy": "node node_modules/alchemy/bin/cli.js",
+    "test": "deno test --permit-no-files",
+    "effect-solutions": "effect-solutions",
+    "deslop": "deslop-please",
+    "codehygiene": "python3 .agents/skills/codehygiene"
+  },
+  "fmt": {
+    "exclude": [".agents/", "tools/oxlint/anti-slop/"]
+  },
+  "test": {
+    "exclude": [".agents/", "tools/oxlint/anti-slop/"]
+  },
+  "lint": {
+    "plugins": ["./scripts/cognitive-complexity-plugin.ts"],
+    "exclude": [".agents/", "tools/oxlint/anti-slop/"]
+  }
+}

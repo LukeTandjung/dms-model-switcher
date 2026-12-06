@@ -1,0 +1,32 @@
+fail_fast: true
+
+repos:
+  - repo: local
+    hooks:
+      - id: project-check
+        name: project checks
+        entry: devenv tasks run project:check
+        language: system
+        pass_filenames: false
+        stages: [pre-commit]
+
+      - id: ast-grep
+        name: ast-grep scan
+        entry: ast-grep scan --report-style short
+        language: system
+        pass_filenames: false
+        stages: [pre-commit]
+
+      - id: cognitive-complexity
+        name: cognitive complexity
+        entry: deno lint --rules-include=canonical-index/cognitive-complexity
+        language: system
+        types_or: [javascript, jsx, ts, tsx]
+        exclude: ^(tools/oxlint/anti-slop/|\.agents/)
+        stages: [pre-commit]
+
+      - id: commit-msg-format
+        name: conventional commit message
+        entry: scripts/check-commit-msg.sh
+        language: system
+        stages: [commit-msg]
