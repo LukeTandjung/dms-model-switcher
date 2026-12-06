@@ -105,10 +105,35 @@ Item {
         }
     }
 
+    function completeAction(exitCode) {
+        if (actionProcess.completionEmitted)
+            return;
+        actionProcess.completionEmitted = true;
+
+        const action = pendingAction;
+        actionTimeout.stop();
+        busy = false;
+        pendingAction = "";
+        if (exitCode !== 0) {
+            modelState = "error";
+            ready = false;
+            detail = actionProcess.errorOutput.trim() || "Model action failed";
+            message = detail;
+            notify("Model switch failed", detail, true);
+        } else {
+            applyStatus(actionProcess.output);
+            const label = action === "qwen4" ? "Qwen4" : action === "swift" ? "Swift 1.5" : "Models off";
+            notify(label, action === "off" ? "Both model services stopped." : label + " is starting.", false);
+        }
+        refresh();
+    }
+
     Process {
         id: actionProcess
         property string output: ""
         property string errorOutput: ""
+        property bool completionEmitted: false
+        property bool exitObserved: false
         running: false
         stdout: StdioCollector {
             onStreamFinished: actionProcess.output = text || "";
@@ -117,22 +142,18 @@ Item {
             onStreamFinished: actionProcess.errorOutput = text || "";
         }
         onExited: (exitCode, exitStatus) => {
-            const action = root.pendingAction;
-            root.actionTimeout.stop();
-            root.busy = false;
-            root.pendingAction = "";
-            if (exitCode !== 0) {
-                root.modelState = "error";
-                root.ready = false;
-                root.detail = errorOutput.trim() || "Model action failed";
-                root.message = root.detail;
-                root.notify("Model switch failed", root.detail, true);
+            exitObserved = true;
+            root.completeAction(exitCode);
+        }
+        onRunningChanged: {
+            if (!running) {
+                if (!exitObserved)
+                    root.completeAction(127);
+                exitObserved = false;
             } else {
-                root.applyStatus(output);
-                const label = action === "qwen4" ? "Qwen4" : action === "swift" ? "Swift 1.5" : "Models off";
-                root.notify(label, action === "off" ? "Both model services stopped." : label + " is starting.", false);
+                completionEmitted = false;
+                exitObserved = false;
             }
-            root.refresh();
         }
     }
 
