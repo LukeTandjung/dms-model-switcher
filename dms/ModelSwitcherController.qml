@@ -46,23 +46,8 @@ Item {
             notificationRequested(title, body, !!isError);
     }
 
-    function applyStatus(output) {
-        try {
-            const payload = JSON.parse(output);
-            modelState = String(payload.state || "error");
-            ready = payload.ready === true;
-            detail = String(payload.detail || "Model state unavailable");
-            return true;
-        } catch (error) {
-            modelState = "error";
-            ready = false;
-            detail = "Invalid model-switch status output";
-            return false;
-        }
-    }
-
     function refresh() {
-        if (busy || statusProcess.running)
+        if (statusProcess.running)
             return;
         statusProcess.output = "";
         statusProcess.errorOutput = "";
@@ -77,10 +62,26 @@ Item {
         pendingAction = target;
         message = "";
         actionTimeout.restart();
-        actionProcess.output = "";
-        actionProcess.errorOutput = "";
-        actionProcess.command = ["model-switch", target];
-        actionProcess.running = true;
+        Quickshell.execDetached(["model-switch", target]);
+        refresh();
+    }
+
+    function finishActionIfReady() {
+        if (!busy)
+            return;
+
+        const finished = pendingAction === "off"
+            ? modelState === "off" && ready
+            : modelState === pendingAction && ready;
+        if (!finished)
+            return;
+
+        const action = pendingAction;
+        actionTimeout.stop();
+        busy = false;
+        pendingAction = "";
+        const label = action === "qwen4" ? "Qwen4" : action === "swift" ? "Swift 1.5" : "Models off";
+        notify(label, action === "off" ? "Both model services stopped." : label + " is ready.", false);
     }
 
     Process {
@@ -100,60 +101,18 @@ Item {
                 root.ready = false;
                 root.detail = errorOutput.trim() || "Could not read model state";
             } else {
-                root.applyStatus(output);
+                try {
+                    const payload = JSON.parse(output);
+                    root.modelState = String(payload.state || "error");
+                    root.ready = payload.ready === true;
+                    root.detail = String(payload.detail || "Model state unavailable");
+                } catch (error) {
+                    root.modelState = "error";
+                    root.ready = false;
+                    root.detail = "Invalid model-switch status output";
+                }
             }
-        }
-    }
-
-    function completeAction(exitCode) {
-        if (actionProcess.completionEmitted)
-            return;
-        actionProcess.completionEmitted = true;
-
-        const action = pendingAction;
-        actionTimeout.stop();
-        busy = false;
-        pendingAction = "";
-        if (exitCode !== 0) {
-            modelState = "error";
-            ready = false;
-            detail = actionProcess.errorOutput.trim() || "Model action failed";
-            message = detail;
-            notify("Model switch failed", detail, true);
-        } else {
-            applyStatus(actionProcess.output);
-            const label = action === "qwen4" ? "Qwen4" : action === "swift" ? "Swift 1.5" : "Models off";
-            notify(label, action === "off" ? "Both model services stopped." : label + " is starting.", false);
-        }
-        refresh();
-    }
-
-    Process {
-        id: actionProcess
-        property string output: ""
-        property string errorOutput: ""
-        property bool completionEmitted: false
-        property bool exitObserved: false
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: actionProcess.output = text || "";
-        }
-        stderr: StdioCollector {
-            onStreamFinished: actionProcess.errorOutput = text || "";
-        }
-        onExited: (exitCode, exitStatus) => {
-            exitObserved = true;
-            root.completeAction(exitCode);
-        }
-        onRunningChanged: {
-            if (!running) {
-                if (!exitObserved)
-                    root.completeAction(127);
-                exitObserved = false;
-            } else {
-                completionEmitted = false;
-                exitObserved = false;
-            }
+            root.finishActionIfReady();
         }
     }
 
@@ -162,8 +121,6 @@ Item {
         interval: 180000
         repeat: false
         onTriggered: {
-            if (actionProcess.running)
-                actionProcess.signal(15);
             root.busy = false;
             root.pendingAction = "";
             root.modelState = "error";
