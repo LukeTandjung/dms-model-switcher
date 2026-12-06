@@ -1,0 +1,14 @@
+{
+  "id": "modelSwitcher",
+  "name": "Local Model Switcher",
+  "description": "Switch between Qwen4 and Swift 1.5, or unload both models",
+  "version": "1.0.0",
+  "author": "Luke T",
+  "type": "widget",
+  "capabilities": ["dankbar-widget", "system", "inference"],
+  "component": "./ModelSwitcherWidget.qml",
+  "icon": "memory",
+  "settings": "./ModelSwitcherSettings.qml",
+  "dependencies": ["model-switch"],
+  "permissions": ["settings_read", "settings_write", "process"]
+}

@@ -11,6 +11,9 @@
     formatter = forAllSystems (pkgs: pkgs.alejandra);
     packages = forAllSystems (pkgs: {
       devenv = pkgs.devenv;
+      model-switch = pkgs.callPackage ./nix/model-switch.nix { };
+      dms-plugin = pkgs.callPackage ./nix/dms-plugin.nix { };
+      default = pkgs.callPackage ./nix/model-switch.nix { };
     });
   };
 }
